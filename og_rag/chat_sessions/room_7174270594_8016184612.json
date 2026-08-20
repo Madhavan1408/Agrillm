@@ -1,0 +1,44 @@
+{
+  "messages": [
+    {
+      "id": 1787146226446,
+      "from": 8016184612,
+      "sender_name": "పవన్",
+      "type": "text",
+      "content": "Hello erripuka",
+      "ts": "2026-08-19 13:30 UTC",
+      "read": true
+    },
+    {
+      "id": 1787146242116,
+      "from": 8016184612,
+      "sender_name": "పవన్",
+      "type": "text",
+      "content": "Emi choosthunnavu ra pooka",
+      "ts": "2026-08-19 13:30 UTC",
+      "read": true
+    },
+    {
+      "id": 1787146372471,
+      "from": 8016184612,
+      "sender_name": "పవన్",
+      "type": "text",
+      "content": "Hello",
+      "ts": "2026-08-19 13:32 UTC",
+      "read": true
+    },
+    {
+      "id": 1787146543531,
+      "from": 7174270594,
+      "sender_name": "మనోజ్.",
+      "type": "text",
+      "content": "Hello",
+      "ts": "2026-08-19 13:35 UTC",
+      "read": false
+    }
+  ],
+  "participants": [
+    7174270594,
+    8016184612
+  ]
+}

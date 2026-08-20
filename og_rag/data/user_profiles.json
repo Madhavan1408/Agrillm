@@ -1,0 +1,28 @@
+{
+  "7174270594": {
+    "name": "మనోజ్.",
+    "language": "Telugu",
+    "crop": "sugarcane",
+    "district": "Poonamallee",
+    "village": "Pappanchathiram",
+    "latitude": 13.029215,
+    "longitude": 80.035104,
+    "timezone": "Asia/Kolkata",
+    "digest_time": "07:00",
+    "onboarded": true,
+    "last_digest_date": null
+  },
+  "8016184612": {
+    "name": "పవన్",
+    "language": "Telugu",
+    "crop": "sugarcane",
+    "district": "Poonamallee",
+    "village": "Pappanchathiram",
+    "latitude": 13.029212,
+    "longitude": 80.035087,
+    "timezone": "Asia/Kolkata",
+    "digest_time": "07:00",
+    "onboarded": true,
+    "last_digest_date": null
+  }
+}
