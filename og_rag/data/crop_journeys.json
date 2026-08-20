@@ -1,1 +1,13 @@
-{}
+{
+  "6855043899": {
+    "crop_key": "rice",
+    "crop_name": "Rice",
+    "sow_date": "2026-08-20",
+    "harvest_date": "2026-12-18",
+    "total_days": 120,
+    "alarm_time": "07:00",
+    "timezone": "Asia/Kolkata",
+    "active": true,
+    "started_at": "2026-08-20T06:50:23.550617"
+  }
+}

@@ -30,16 +30,11 @@ if not SARVAM_API_KEY:
     raise ValueError("SARVAM_API_KEY missing from .env")
 
 # ── LLM Backend ───────────────────────────────────────────────────────
-# C2/C3 FIX: Read BOTH values from env — no hardcoded URL.
+# C2/C3 FIX: Use Groq as LLM provider
 #
-# To use a ngrok tunnel:   OLLAMA_URL=https://xxxx.ngrok-free.app
-# To use localhost (default, no .env entry needed):
-#                          OLLAMA_URL=http://localhost:11434
+# Set GROQ_API_KEY in .env file
 #
-# Both bot.py and utils/rag.py import OLLAMA_URL from this module,
-# so they always talk to the same endpoint.
-OLLAMA_URL   = os.getenv("OLLAMA_URL",   "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "dhenu2-farming:latest")
+GROQ_MODEL   = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 # ── Sarvam AI Models ──────────────────────────────────────────────────
 STT_MODEL       = "saarika:v2.5"

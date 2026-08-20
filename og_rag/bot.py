@@ -191,8 +191,14 @@ _geo_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="geo")
 os.environ.setdefault("SUPABASE_URL",      os.getenv("SUPABASE_URL", ""))
 os.environ.setdefault("SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", ""))
 
-OLLAMA_URL   = "https://trinocular-carmina-philosophically.ngrok-free.dev"
-OLLAMA_MODEL = "dheenu2"
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+if not GROQ_API_KEY:
+    log.warning("GROQ_API_KEY not set - AI features will be disabled")
+    groq_client = None
+else:
+    from groq import Groq
+    groq_client = Groq(api_key=GROQ_API_KEY)
+GROQ_MODEL = "llama-3.3-70b-versatile"
 
 STATE_CHANGE_CROP     = 50
 STATE_CHANGE_LANGUAGE = 51
@@ -355,69 +361,49 @@ MODEL_OFFLINE_MSG = (
 # OLLAMA
 # ═══════════════════════════════════════════════════════════════════════
 
-async def check_ollama_health() -> tuple[bool, bool]:
+async def check_groq_health() -> tuple[bool, bool]:
+    if groq_client is None:
+        return False, False
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get(f"{OLLAMA_URL}/api/tags")
-            if resp.status_code != 200:
-                return False, False
-            models = [m.get("name", "") for m in resp.json().get("models", [])]
-            model_ok = any(OLLAMA_MODEL in m for m in models)
-            return True, model_ok
+        # Simple test - try to list models (lightweight operation)
+        groq_client.models.list()
+        return True, True
     except Exception:
         return False, False
 
 
-async def query_ollama_async(prompt: str, system: str = FARMING_SYSTEM_PROMPT) -> str:
+async def query_groq_async(prompt: str, system: str = FARMING_SYSTEM_PROMPT) -> str:
+    if groq_client is None:
+        return MODEL_OFFLINE_MSG
     system = system.replace("{lang_instruction}", "")
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            resp = await client.post(
-                f"{OLLAMA_URL}/api/chat",
-                json={
-                    "model": OLLAMA_MODEL,
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {"role": "user",   "content": prompt},
-                    ],
-                    "stream": False,
+        chat_completion = groq_client.chat.completions.create(
+            messages=[
+                {
+                    "role": "system",
+                    "content": system
                 },
-            )
-        resp.raise_for_status()
-        content = resp.json().get("message", {}).get("content", "").strip()
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            model=GROQ_MODEL,
+            temperature=0.2,
+        )
+        content = chat_completion.choices[0].message.content
         return content or "I could not generate a response. Please try again."
-    except httpx.TimeoutException:
-        return "⏳ The farming assistant is taking too long. Please try again."
-    except httpx.ConnectError:
-        log.error("[Ollama] Connection refused")
-        return MODEL_OFFLINE_MSG
     except Exception as exc:
-        log.error("[Ollama] Error: %s", exc)
+        log.error("[Groq] Error: %s", exc)
         return MODEL_OFFLINE_MSG
 
 
-async def query_ollama_vision_async(
+async def query_groq_vision_async(
     prompt: str, image_b64: str, system: str = FARMING_SYSTEM_PROMPT,
 ) -> str:
-    system = system.replace("{lang_instruction}", "")
-    try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            resp = await client.post(
-                f"{OLLAMA_URL}/api/chat",
-                json={
-                    "model": OLLAMA_MODEL,
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {"role": "user",   "content": prompt, "images": [image_b64]},
-                    ],
-                    "stream": False,
-                },
-            )
-        resp.raise_for_status()
-        return resp.json().get("message", {}).get("content", "").strip()
-    except Exception as exc:
-        log.warning("[Ollama-vision] %s — falling back to text", exc)
-        return await query_ollama_async(prompt, system)
+    # Groq doesn't support vision in the same way as Ollama, so fall back to text
+    log.warning("[Groq-vision] Vision not supported, falling back to text")
+    return await query_groq_async(prompt, system)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -510,8 +496,8 @@ async def disease_rag_answer(
         )
 
     if image_b64:
-        return await query_ollama_vision_async(prompt, image_b64, system=resolved_system)
-    return await query_ollama_async(prompt, system=resolved_system)
+        return await query_groq_vision_async(prompt, image_b64, system=resolved_system)
+    return await query_groq_async(prompt, system=resolved_system)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -545,10 +531,10 @@ async def smart_answer(raw_user_text: str, lang_code: str, profile: dict) -> str
 
     prompt = f"{farmer_ctx}{crop_note}Farmer's Question: {english_q}"
 
-    log.info("[smart_answer] Sending to Ollama | name=%s crop=%s lang=%s",
+    log.info("[smart_answer] Sending to Groq | name=%s crop=%s lang=%s",
              profile.get("name"), profile.get("crop"), lang)
 
-    return await query_ollama_async(prompt, system=resolved_system)
+    return await query_groq_async(prompt, system=resolved_system)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -1080,7 +1066,7 @@ async def handle_crop_status(
     tip_prompt = build_daily_tip_prompt(journey, profile)
     ai_tip = None
     try:
-        ai_tip = await query_ollama_async(tip_prompt)
+        ai_tip = await query_groq_async(tip_prompt)
     except Exception:
         pass
 
@@ -1251,7 +1237,7 @@ async def journey_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         tip_prompt = build_daily_tip_prompt(journey, profile)
         ai_tip = None
         try:
-            ai_tip = await query_ollama_async(tip_prompt)
+            ai_tip = await query_groq_async(tip_prompt)
         except Exception:
             pass
         md, tts = build_daily_card(journey, name, ollama_tip=ai_tip, lang=lang)
@@ -1370,7 +1356,7 @@ async def _fire_journey_card(bot, user_id: int, journey: dict) -> None:
     ai_tip = None
     try:
         tip_prompt = build_daily_tip_prompt(journey, profile)
-        ai_tip     = await query_ollama_async(tip_prompt)
+        ai_tip     = await query_groq_async(tip_prompt)
     except Exception as e:
         log.warning("[journey-fire] AI tip failed: %s", e)
 
@@ -2990,7 +2976,7 @@ async def _fire_alarm_with_news(bot, user_id: int, alarm: dict) -> None:
         f"No bullet points. In English only."
     )
     try:
-        tip_english = await query_ollama_async(tip_prompt, system=_NEWS_TIP_PROMPT)
+        tip_english = await query_groq_async(tip_prompt, system=_NEWS_TIP_PROMPT)
     except Exception:
         tip_english = f"Today, check your {crop} plants for any pests or water stress."
 
@@ -3154,13 +3140,13 @@ async def main() -> None:
     )
 
     log.info("Agrithm v9+Journey+LangPatch+TTSFix bot starting (PID %s)...", os.getpid())
-    server_up, model_ok = await check_ollama_health()
+    server_up, model_ok = await check_groq_health()
     if server_up and model_ok:
-        log.info("[Ollama] ✅ %s reachable", OLLAMA_MODEL)
+        log.info("[Groq] ✅ %s reachable", GROQ_MODEL)
     elif server_up:
-        log.warning("[Ollama] ⚠️  Server up but model '%s' not found", OLLAMA_MODEL)
+        log.warning("[Groq] ⚠️  Client initialized but model check failed for '%s'", GROQ_MODEL)
     else:
-        log.warning("[Ollama] ⚠️  Server NOT reachable at %s", OLLAMA_URL)
+        log.warning("[Groq] ⚠️  GROQ_API_KEY not set or client not reachable")
 
     await app.initialize()
     await app.start()
